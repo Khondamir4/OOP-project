@@ -1,78 +1,85 @@
 # Arena Battle
 
-Arena Battle is a small console-based Java game for demonstrating object-oriented programming.
-Two players control two characters each on a 5 x 5 board. Players can choose Warriors, Mages, or
-Archers. On a turn, a player chooses a character
-and moves, attacks an opponent within range, or uses that character's one-time special ability.
-Each action is represented by an event and processed in order by the `TurnEngine`.
+Arena Battle is a small Java 17 Swing game designed to demonstrate object-oriented programming.
+Two players choose two characters and take turns moving or attacking on a 5 x 5 board.
+
+The project uses only the Java standard library and Swing. It has no external runtime dependencies.
 
 ## Build and run
 
-Requirements: JDK 17 and Maven.
+Requirements: JDK 17-compatible tooling and Maven.
 
 ```text
 mvn clean package
 java -jar target/arena-battle.jar
 ```
 
-The smoke tests can be run with:
+The JAR entry point is `arena.gui.GuiMain`.
+
+Run the smoke tests with assertions enabled:
 
 ```text
 java -ea -cp target/classes arena.tests.SmokeTests
 ```
 
-The project uses only the Java standard library. There is no database, web service, GUI framework,
-or external runtime dependency.
+The project also compiles directly with Java 17 compatibility:
 
-## Simple project structure
+```text
+javac --release 17 -d out $(find arena -name '*.java' -print)
+java -ea -cp out arena.tests.SmokeTests
+```
 
-The source root is the `arena` folder. It contains a small number of responsibility folders:
+## Gameplay
+
+Each player chooses two characters from the registered `CharacterType` values. Both players may
+choose the same type; ownership is based on the character object and team, not its display name.
+
+| Character | Health | Attack | Movement | Range |
+|---|---:|---:|---:|---:|
+| Warrior | 120 | 20 | 3 | 1 |
+| Mage | 80 | 24 | 2 | 3 |
+| Archer | 100 | 18 | 3 | 4 |
+
+On each turn, the active player selects a living character and chooses Move or Attack. The GUI
+creates a `MoveEvent` or `AttackEvent` and executes it through the `GameEvent` interface. The
+session then removes defeated characters, checks victory, changes the active player and increments
+the turn. A player loses when all of their characters are defeated.
+
+`Board` is the single source of truth for positions. `Board.place(CharacterType, Position)` creates
+a fresh character and returns it, so an existing session character cannot be placed on another board.
+
+## Project structure
 
 ```text
 arena/
-  Main.java
-  characters/
-  game/
-  exceptions/
-  player/
-  rules/
+  characters/   GameCharacter, Warrior, Mage, Archer, CharacterType
+  exceptions/   GameException and checked subclasses
+  game/         Board, Position, GameEvent, MoveEvent, AttackEvent
+  gui/          GuiMain, ArenaFrame, GuiGameSession, GameIconFactory
+  player/       Player
+  tests/        SmokeTests
 ```
 
-The folders are kept directly inside `arena/`; there is no additional `src/main/java` layer.
-Maven's `target/` directory is generated build output and should not be edited.
+## OOP requirements demonstrated
 
-## Player-defined rules
+1. **Modularity** — domain, GUI, player, event and exception responsibilities are separated into packages.
+2. **Hierarchy** — `GameCharacter` and `GameException` define clear inheritance hierarchies.
+3. **Composition** — `GuiGameSession` owns its `Board` and `Player` objects; `ArenaFrame` owns its Swing controls.
+4. **Reuse** — common movement, attack, validation and character creation logic is centralized.
+5. **Encapsulation** — fields and damage mutation are private; controlled methods enforce rules.
+6. **Subtyping** — `Warrior`, `Mage` and `Archer` are used through `GameCharacter` references.
+7. **Information hiding** — the session board and player objects are private, and team lists are unmodifiable.
+8. **Abstraction** — `GameCharacter` is abstract and `GameEvent` is an interface.
+9. **Inheritance** — concrete character classes extend `GameCharacter`; exception subclasses extend `GameException`.
+10. **Polymorphism** — `GameEvent.execute()` and overridden character attack ranges use runtime dispatch.
+11. **Exception handling** — invalid actions and movement use the checked `GameException` hierarchy.
 
-Before the match, each player may build one custom rule. Rules are not selected from a list of named
-rules. The player chooses the condition statistic, comparison, value, effect statistic, bonus, and
-duration.
+## Adding a playable character
 
-Each rule has exactly one condition and one effect, keeping the game easy to understand. The
-`RuleBuilder` creates a new `Condition` object and a new `Effect` object from the player's answers,
-then composes them into a new `Rule` object at runtime. There is no list of named rules to select. Safe limits are
-applied to bonuses and duration: attack and defense bonuses are at most 10, movement bonuses are at
-most 2, and effects last at most 3 turns. Condition values use the natural range of the selected
-statistic.
+Only two production files are required:
 
-Empty board cells are shown as `-`. Movement costs only the number of cells between the starting and
-destination positions. Warriors attack one cell away, Mages attack up to three cells away, and Archers
-attack up to four cells away. Rules are checked at the beginning of each player's turn, and the game
-reports when a rule affects a character.
+1. Add a new `GameCharacter` subclass with its statistics.
+2. Add one `CharacterType` enum entry with the subclass constructor reference.
 
-The game uses a discrete-event model: each move, normal attack, or special ability is one event. The
-turn engine stores the event in a queue and dispatches it, so new event types can be added without
-putting all action logic inside the main game loop.
-
-## OOP concepts demonstrated
-
-- Encapsulation: character health, mana, position, and modifiers are private.
-- Abstraction: `GameCharacter`, `Condition`, and `Effect` define common contracts.
-- Inheritance: `Warrior` and `Mage` extend `GameCharacter`.
-- Polymorphism: the game calls `useSpecialAbility` through a `GameCharacter` reference.
-- Composition: `Game` contains players, a board, and a rule engine.
-- Reuse: movement, combat, validation, and modifier handling are implemented once in `GameCharacter`.
-- Overloading: `Board.place` accepts either a `Position` or separate row and column values.
-- Exception handling: invalid actions, movement, and rule syntax use checked game exceptions.
-
-The report should describe the classes from the bottom up, include a class diagram, and contain one
-section for each required OOP concept with examples taken from this source code.
+The GUI selectors and session creation use `CharacterType.values()` and `CharacterType.create()`.
+Future types receive the generic icon fallback automatically.

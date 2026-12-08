@@ -1,0 +1,7 @@
+target/
+out/
+build/
+*.class
+*.jar
+.DS_Store
+Thumbs.db
