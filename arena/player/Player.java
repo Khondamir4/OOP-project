@@ -1,20 +1,20 @@
 package arena.player;
 
 import arena.characters.GameCharacter;
-import arena.exceptions.InvalidActionException;
-import arena.rules.Rule;
 
 import java.util.ArrayList;
 import java.util.List;
 
-/** A player owns a team and the rules that player defines. */
+/** A player owns a team of characters. */
 public class Player {
 
     private final String name;
     private final List<GameCharacter> team = new ArrayList<>();
-    private final List<Rule> rules = new ArrayList<>();
 
     public Player(String name) {
+        if (name == null || name.isBlank()) {
+            throw new IllegalArgumentException("Player name cannot be blank.");
+        }
         this.name = name;
     }
 
@@ -23,6 +23,12 @@ public class Player {
     }
 
     public void addCharacter(GameCharacter character) {
+        if (character == null) {
+            throw new IllegalArgumentException("A character is required.");
+        }
+        if (team.contains(character)) {
+            throw new IllegalArgumentException("A character cannot be added twice.");
+        }
         team.add(character);
     }
 
@@ -34,21 +40,7 @@ public class Player {
         return team.stream().filter(GameCharacter::isAlive).toList();
     }
 
-    public void addRule(Rule rule) throws InvalidActionException {
-        boolean duplicate = rules.stream()
-                .anyMatch(existing -> existing.getName().equalsIgnoreCase(rule.getName()));
-        if (duplicate) {
-            throw new InvalidActionException("A rule with that name already exists.");
-        }
-        rules.add(rule);
-    }
-
-    public List<Rule> getRules() {
-        return List.copyOf(rules);
-    }
-
     public boolean isDefeated() {
         return getAliveCharacters().isEmpty();
     }
 }
-

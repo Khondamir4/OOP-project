@@ -1,29 +1,14 @@
 package arena.characters;
 
-import arena.exceptions.GameException;
-import arena.game.Board;
-
-/** Ranged character with a defense-ignoring long shot. */
+/** Balanced character with the longest attack range. */
 public class Archer extends GameCharacter {
 
-    public Archer(String name) {
-        super(name, 100, 15, 18, 5, 3);
-    }
-
-    @Override
-    public char getSymbol() {
-        return 'A';
+    public Archer() {
+        super(CharacterType.ARCHER, 100, 18, 3);
     }
 
     @Override
     public int getAttackRange() {
         return 4;
-    }
-
-    @Override
-    public int useSpecialAbility(GameCharacter target, Board board) throws GameException {
-        validateAbilityTarget(target, board);
-        spendMana(15);
-        return attackWithBonus(target, board, 10, true);
     }
 }

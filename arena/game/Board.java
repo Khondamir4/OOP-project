@@ -1,8 +1,8 @@
 package arena.game;
 
+import arena.characters.CharacterType;
 import arena.characters.GameCharacter;
 import arena.exceptions.InvalidMoveException;
-import arena.bonuses.Bonus;
 
 /** Owns the board dimensions and character positions. */
 public class Board {
@@ -10,7 +10,6 @@ public class Board {
     private final int width;
     private final int height;
     private final GameCharacter[][] occupants;
-    private final Bonus[][] bonuses;
 
     public Board(int width, int height) {
         if (width < 3 || height < 3) {
@@ -19,15 +18,6 @@ public class Board {
         this.width = width;
         this.height = height;
         this.occupants = new GameCharacter[height][width];
-        this.bonuses = new Bonus[height][width];
-    }
-
-    public int getWidth() {
-        return width;
-    }
-
-    public int getHeight() {
-        return height;
     }
 
     public boolean isValid(Position position) {
@@ -43,68 +33,47 @@ public class Board {
         return occupants[position.row()][position.column()];
     }
 
-    public Bonus getBonus(Position position) {
-        if (!isValid(position)) {
-            throw new IllegalArgumentException("Invalid board position: " + position);
+    public Position getPosition(GameCharacter character) {
+        if (character == null) {
+            return null;
         }
-        return bonuses[position.row()][position.column()];
+        for (int row = 0; row < height; row++) {
+            for (int column = 0; column < width; column++) {
+                if (occupants[row][column] == character) {
+                    return new Position(row, column);
+                }
+            }
+        }
+        return null;
     }
 
-    public void place(GameCharacter character, Position position) throws InvalidMoveException {
+    public GameCharacter place(CharacterType type, Position position) throws InvalidMoveException {
+        if (type == null) {
+            throw new InvalidMoveException("A character type is required.");
+        }
         validateDestination(position);
         if (getCharacter(position) != null) {
             throw new InvalidMoveException("Position " + position + " is occupied.");
         }
-        if (getBonus(position) != null) {
-            throw new InvalidMoveException("Position " + position + " contains a bonus.");
-        }
+        GameCharacter character = type.create();
         occupants[position.row()][position.column()] = character;
-        character.setPosition(position);
+        return character;
     }
 
-    /** Convenience overload for callers that already have row and column values. */
-    public void place(GameCharacter character, int row, int column) throws InvalidMoveException {
-        place(character, new Position(row, column));
-    }
-
-    public void placeBonus(Bonus bonus, Position position) throws InvalidMoveException {
-        if (bonus == null) {
-            throw new IllegalArgumentException("A bonus is required.");
-        }
-        validateDestination(position);
-        if (getCharacter(position) != null || getBonus(position) != null) {
-            throw new InvalidMoveException("Position " + position + " is occupied.");
-        }
-        bonuses[position.row()][position.column()] = bonus;
-    }
-
-    public Bonus takeBonus(Position position) {
-        Bonus bonus = getBonus(position);
-        if (bonus != null) {
-            bonuses[position.row()][position.column()] = null;
-        }
-        return bonus;
+    /** Returns whether a move is valid without changing the board. */
+    public boolean isValidMove(GameCharacter character, Position destination) {
+        return movementError(character, destination) == null;
     }
 
     public void move(GameCharacter character, Position destination) throws InvalidMoveException {
-        Position origin = character.getPosition();
-        if (origin == null || getCharacter(origin) != character) {
-            throw new InvalidMoveException(character.getName() + " is not placed on this board.");
-        }
-        validateDestination(destination);
-        if (getCharacter(destination) != null) {
-            throw new InvalidMoveException("Position " + destination + " is occupied.");
+        String error = movementError(character, destination);
+        if (error != null) {
+            throw new InvalidMoveException(error);
         }
 
-        int cost = origin.distanceTo(destination);
-        if (cost > character.getEffectiveMovement()) {
-            throw new InvalidMoveException(character.getName() + " needs " + cost
-                    + " movement points but has " + character.getEffectiveMovement() + ".");
-        }
-
+        Position origin = getPosition(character);
         occupants[origin.row()][origin.column()] = null;
         occupants[destination.row()][destination.column()] = character;
-        character.setPosition(destination);
     }
 
     /** Removes defeated characters so their cells become available again. */
@@ -114,7 +83,6 @@ public class Board {
                 GameCharacter character = occupants[row][column];
                 if (character != null && !character.isAlive()) {
                     occupants[row][column] = null;
-                    character.setPosition(null);
                 }
             }
         }
@@ -126,24 +94,31 @@ public class Board {
         }
     }
 
-    public String render() {
-        StringBuilder result = new StringBuilder("   ");
-        for (int column = 0; column < width; column++) {
-            result.append(column).append(' ');
+    private String movementError(GameCharacter character, Position destination) {
+        if (character == null) {
+            return "A character is required.";
         }
-        result.append('\n');
+        if (!character.isAlive()) {
+            return character.getName() + " is defeated and cannot move.";
+        }
 
-        for (int row = 0; row < height; row++) {
-            result.append(row).append("  ");
-            for (int column = 0; column < width; column++) {
-                GameCharacter character = occupants[row][column];
-                Bonus bonus = bonuses[row][column];
-                result.append(character != null ? character.getSymbol()
-                                : bonus != null ? bonus.getSymbol() : '-')
-                        .append(' ');
-            }
-            result.append('\n');
+        Position origin = getPosition(character);
+        if (origin == null) {
+            return character.getName() + " is not placed on this board.";
         }
-        return result.toString();
+        if (!isValid(destination)) {
+            return "Position " + destination + " is outside the board.";
+        }
+        if (getCharacter(destination) != null) {
+            return "Position " + destination + " is occupied.";
+        }
+
+        int cost = origin.distanceTo(destination);
+        if (cost > character.getMovement()) {
+            return character.getName() + " needs " + cost
+                    + " movement points but has " + character.getMovement() + ".";
+        }
+        return null;
     }
+
 }
