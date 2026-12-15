@@ -1,23 +1,28 @@
 package arena.characters;
 
-import java.util.function.Supplier;
-
 /** Registered playable character types and their factories. */
 public enum CharacterType {
-    WARRIOR("Warrior", Warrior::new),
-    MAGE("Mage", Mage::new),
-    ARCHER("Archer", Archer::new);
+    WARRIOR("Warrior"),
+    MAGE("Mage"),
+    ARCHER("Archer");
 
     private final String displayName;
-    private final Supplier<GameCharacter> creator;
 
-    CharacterType(String displayName, Supplier<GameCharacter> creator) {
+    CharacterType(String displayName) {
         this.displayName = displayName;
-        this.creator = creator;
     }
 
     public GameCharacter create() {
-        return creator.get();
+        switch (this) {
+            case WARRIOR:
+                return new Warrior();
+            case MAGE:
+                return new Mage();
+            case ARCHER:
+                return new Archer();
+            default:
+                throw new IllegalStateException("Unsupported character type: " + this);
+        }
     }
 
     public String displayName() {
